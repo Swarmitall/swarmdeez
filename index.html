@@ -14,6 +14,40 @@ header{text-align:center;padding:24px 12px 12px}h1{font:900 clamp(24px,5vw,48px)
 .board-shell{position:relative;width:min(100%,680px);margin:auto;padding:7px;background:linear-gradient(135deg,#d9a64c,#4b3442,#63dff0);border-radius:12px;box-shadow:0 0 35px #0009}.board{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;overflow:hidden;border-radius:6px;position:relative}.sq{border:0;border-radius:0;display:grid;place-items:center;position:relative;cursor:pointer;padding:0;min-width:0}.light{background:#e8d8b8}.dark{background:#687b8c}.sq.selected{box-shadow:inset 0 0 0 5px #ffe16b}.sq.target:after{content:"";width:24%;height:24%;border-radius:50%;background:#16202b77;position:absolute}.sq.capture:after{content:"";position:absolute;inset:5px;border:5px solid #ff465eaa;border-radius:50%}.piece{font-family:"DejaVu Sans",serif;font-size:clamp(25px,6.2vw,58px);line-height:1;z-index:1;filter:drop-shadow(0 3px 2px #0006);user-select:none}.whitepiece{color:#fffdf4;text-shadow:0 2px 3px #202634,0 0 1px #111}.blackpiece{color:#161923;text-shadow:0 1px 2px #ffffff55}.coord{position:absolute;font-size:9px;font-weight:800;opacity:.7;z-index:2;pointer-events:none}.rank{left:4px;top:3px}.file{right:4px;bottom:2px}.sq.light .coord{color:#4d5663}.sq.dark .coord{color:#f2e7d2}
 .status{margin:13px auto 0;text-align:center;color:#cbd5ea;font-weight:700;min-height:22px}.controls{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:14px}.btn{border:1px solid #3a4760;background:#202a3d;color:#eef3ff;padding:10px 13px;border-radius:10px;font-weight:800;cursor:pointer;transition:.15s}.btn:hover{transform:translateY(-2px);border-color:#8ba3ca}.btn.primary{background:linear-gradient(120deg,#ff435d,#a51e47);border:0}.btn.bomb{background:linear-gradient(120deg,#e27b24,#a12c27);border:0}.btn:disabled{opacity:.35;cursor:not-allowed;transform:none}.side{padding:16px;display:flex;flex-direction:column;gap:14px}.side h2{font:700 14px Orbitron;margin:0;letter-spacing:.1em;color:var(--gold)}.meter{height:8px;background:#272f41;border-radius:20px;overflow:hidden}.meter i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff465e,#ffcb55)}.ability{border:1px solid #354057;border-radius:12px;padding:12px;background:#171e2d}.ability strong{display:block;font-size:13px}.ability p{font-size:11px;color:#aab5cb;line-height:1.45;margin:6px 0 10px}.ability button{width:100%}.log{height:190px;overflow:auto;background:#090e18;border:1px solid #293248;border-radius:10px;padding:10px;font:11px/1.6 ui-monospace,monospace;color:#aab8d3}.log div{border-bottom:1px solid #1c2638;padding:3px 0}.hint{font-size:11px;color:#8f9db8;line-height:1.5}.shake{animation:shake .45s}@keyframes shake{0%,100%{transform:translate(0)}15%{transform:translate(-9px,5px) rotate(-1deg)}30%{transform:translate(8px,-5px) rotate(1deg)}45%{transform:translate(-7px,-4px)}60%{transform:translate(6px,5px)}75%{transform:translate(-3px,2px)}}.flash{animation:flash .55s}@keyframes flash{0%,100%{filter:none}35%{filter:brightness(2.4) sepia(1) hue-rotate(320deg)}}.overlay{position:absolute;inset:0;display:none;place-items:center;background:#090b12a8;z-index:5;border-radius:7px;text-align:center;padding:20px}.overlay.show{display:grid}.overlay div{font:900 clamp(25px,6vw,48px) Orbitron;text-shadow:0 0 30px var(--red)}.overlay small{display:block;font:600 13px Inter;color:#fff;margin-top:10px}
 @media(max-width:850px){.wrap{grid-template-columns:1fr}.side{display:grid;grid-template-columns:1fr 1fr}.side h2,.log,.hint{grid-column:1/-1}.log{height:130px}}@media(max-width:480px){.arena{padding:9px}.side{display:flex}.piece{font-size:clamp(23px,9vw,42px)}.players{font-size:12px}.avatar{width:34px;height:34px}}
+
+/* CHAOS CHESS 3D OVERHAUL */
+:root{--gold:#ffd36b;--red:#ff3d61;--cyan:#6cecff;--panel:#111a2b}
+body{background:radial-gradient(ellipse at 50% 5%,#344765 0,#111a2b 34%,#060810 78%);background-attachment:fixed}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.22;background-image:linear-gradient(#9bb6d51a 1px,transparent 1px),linear-gradient(90deg,#9bb6d51a 1px,transparent 1px);background-size:42px 42px;mask-image:linear-gradient(to bottom,black,transparent 85%)}
+h1{text-shadow:0 3px 0 #411324,0 0 16px #ff334a99,0 0 42px #ff334955}
+.arena,.side{background:linear-gradient(145deg,#202c43dd,#0a101deF);border:1px solid #53678388;box-shadow:0 28px 80px #000b,inset 0 1px #ffffff18;backdrop-filter:blur(14px)}
+.arena{position:relative;overflow:hidden}
+.arena:before,.side:before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(125deg,#ffffff0b,transparent 34%,transparent 70%,#62e8ff08)}
+.board-shell{isolation:isolate;perspective:1200px;padding:10px;background:linear-gradient(135deg,#fff0b0,#bd8540 20%,#26364c 48%,#59d9eb 78%,#f4cb76);border-radius:15px;box-shadow:0 26px 35px #000b,0 8px 0 #283347,0 12px 0 #111a2a,0 0 55px #54dfff30}
+.board{transform:rotateX(5deg);transform-style:preserve-3d;transform-origin:50% 60%;box-shadow:0 18px 22px #0009,inset 0 0 0 2px #ffffff55;transition:transform .35s ease}
+.sq{overflow:hidden;transition:filter .16s,background .16s;transform-style:preserve-3d}
+.sq:before{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 2px 2px 0 #ffffff25,inset -2px -3px 0 #00000022;z-index:0}
+.sq.light{background:linear-gradient(145deg,#f3e7d0,#cbb58e)}
+.sq.dark{background:linear-gradient(145deg,#8298a9,#43586c)}
+.sq:hover{filter:brightness(1.2)}
+.sq.selected{box-shadow:inset 0 0 0 4px #ffe16b, inset 0 0 22px #ffe16b88;filter:brightness(1.22)}
+.sq.target:after{width:26%;height:26%;background:#17253699;box-shadow:0 2px 6px #0008,0 0 0 3px #ffffff55;transform:translateZ(4px)}
+.sq.capture:after{inset:4px;border-width:4px;box-shadow:inset 0 0 18px #ff465e55,0 0 12px #ff465e66}
+.piece{position:relative;transform:translateZ(18px) scale(1.04);font-size:clamp(29px,6.4vw,62px);transition:transform .18s,filter .18s;filter:drop-shadow(0 3px 1px #0009) drop-shadow(0 8px 4px #0008)}
+.sq:hover .piece{transform:translateZ(25px) translateY(-4px) scale(1.1);filter:drop-shadow(0 5px 1px #0009) drop-shadow(0 13px 5px #0009)}
+.whitepiece{color:#fffdf1;text-shadow:0 1px 0 #d9d2c2,0 2px 0 #aaa18e,0 3px 0 #77715f,0 4px 0 #484638,0 7px 8px #000b,0 0 12px #fff9}
+.blackpiece{color:#242b3a;text-shadow:0 1px 0 #7d8ca2,0 2px 0 #111827,0 3px 0 #080c14,0 5px 0 #05070c,0 8px 9px #000c,0 0 10px #8ea6c944}
+.player .avatar{box-shadow:0 5px 0 #111827,0 10px 20px #0008,inset 0 1px #ffffff44}
+.btn{box-shadow:0 4px 0 #0a0e18,0 8px 16px #0005,inset 0 1px #ffffff1b;transition:transform .15s,filter .15s,box-shadow .15s}
+.btn:hover{transform:translateY(-3px);filter:brightness(1.16);box-shadow:0 7px 0 #0a0e18,0 13px 20px #0007}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 #0a0e18}
+.ability{background:linear-gradient(145deg,#202c42,#101827);box-shadow:inset 0 1px #ffffff15,0 8px 18px #0003}
+.status{padding:10px 14px;border:1px solid #40516b;border-radius:12px;background:#0a1220aa;box-shadow:inset 0 1px #ffffff12,0 5px 16px #0004}
+@keyframes pieceDrop{0%{transform:translateY(-24px) translateZ(30px) scale(1.18);filter:brightness(2)}100%{transform:translateY(0) translateZ(18px) scale(1.04);filter:brightness(1)}}
+.sq:has(.piece){animation:pieceDrop .22s ease-out}
+@media(max-width:850px){.board{transform:rotateX(3deg)}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
 </style></head>
 <body>
 <header><h1>EVIL GOTHAM <span>VS</span> MITTENS</h1><div class="sub">♟ CHAOS CHESS // NO MERCY MODE ♟</div></header>
