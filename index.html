@@ -48,12 +48,21 @@ h1{text-shadow:0 3px 0 #411324,0 0 16px #ff334a99,0 0 42px #ff334955}
 @media(max-width:850px){.board{transform:rotateX(3deg)}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
+
+/* Cinematic Three.js arena */
+#threeView{display:none;position:relative;width:100%;aspect-ratio:1/1;border-radius:6px;overflow:hidden;background:radial-gradient(circle,#25344a,#080d18 72%);touch-action:pan-y}
+#threeView canvas{display:block;width:100%;height:100%;outline:none}
+.board-shell.three-ready #threeView{display:block}
+.board-shell.three-ready #board{display:none}
+#threeView:after{content:"DRAG TO ORBIT · SCROLL TO ZOOM";position:absolute;left:12px;bottom:10px;font:700 9px Orbitron,sans-serif;letter-spacing:.16em;color:#d9e8ff99;pointer-events:none}
+.arena:after{content:"";position:absolute;inset:auto 10% -90px;height:130px;background:#55cfff18;filter:blur(50px);pointer-events:none}
+#board{transition:opacity .2s}
 </style></head>
 <body>
 <header><h1>EVIL GOTHAM <span>VS</span> MITTENS</h1><div class="sub">♟ CHAOS CHESS // NO MERCY MODE ♟</div></header>
 <main class="wrap"><section class="arena" id="arena">
 <div class="players"><div class="player"><div class="avatar">😈</div><div>EVIL GOTHAM<small>WHITE • THE COOKER</small></div></div><div class="versus">VS</div><div class="player"><div class="avatar">🐱</div><div>MITTENS<small>BLACK • THE MENACE</small></div></div></div>
-<div class="board-shell"><div class="board" id="board" role="grid" aria-label="Chess board"></div><div class="overlay" id="overlay"><div id="winner">CHECKMATE!<small id="winnerSub">The board has fallen.</small></div></div></div>
+<div class="board-shell"><div id="threeView" aria-label="Interactive 3D chess arena"><canvas id="threeCanvas"></canvas></div><div class="board" id="board" role="grid" aria-label="Chess board"></div><div class="overlay" id="overlay"><div id="winner">CHECKMATE!<small id="winnerSub">The board has fallen.</small></div></div></div>
 <div class="status" id="status">White to move. Make your opening statement.</div>
 <div class="controls"><button class="btn primary" id="restart">↻ Restart match</button><button class="btn" id="undo">↶ Undo</button><button class="btn" id="flip">⇅ Flip board</button><button class="btn" id="mode">Mittens AI: OFF</button></div>
 </section>
@@ -66,25 +75,83 @@ h1{text-shadow:0 3px 0 #411324,0 0 16px #ff334a99,0 0 42px #ff334955}
 <p class="hint">Click a piece, then a highlighted square. Standard chess rules are enforced (including castling, en passant, promotion, check and mate). Chaos effects spare kings. Local 2-player is default; toggle Mittens AI for a solo match.</p>
 </aside></main>
 <script type="module">
-import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
-const chess=new Chess();let selected=null,legal=[],flipped=false,bombCharges=1,rookCharged=false,bombArmed=false,ai=false,history=[],gameOver=false;
+import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';\n
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js';
+import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/controls/OrbitControls.js';
+
+const chess=new Chess();
+/* Procedural 3D board and sculpted chessmen. chess.js remains the rules authority. */
+let scene3d=null,camera3d=null,renderer3d=null,orbit3d=null,ray3d=null,boardMeshes=[],pieceMeshes=[],fxMeshes=[];
+const view3d=$('threeView'),canvas3d=$('threeCanvas');
+function init3d(){
+ try{
+  scene3d=new THREE.Scene();scene3d.background=new THREE.Color(0x080d18);scene3d.fog=new THREE.FogExp2(0x080d18,.035);
+  camera3d=new THREE.PerspectiveCamera(36,1,.1,100);camera3d.position.set(10,12,14);
+  renderer3d=new THREE.WebGLRenderer({canvas:canvas3d,antialias:true,alpha:false,powerPreference:'high-performance'});
+  renderer3d.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer3d.shadowMap.enabled=true;renderer3d.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer3d.toneMapping=THREE.ACESFilmicToneMapping;renderer3d.toneMappingExposure=1.15;
+  orbit3d=new OrbitControls(camera3d,canvas3d);orbit3d.target.set(0,.1,0);orbit3d.enableDamping=true;orbit3d.dampingFactor=.06;orbit3d.minDistance=9;orbit3d.maxDistance=23;orbit3d.maxPolarAngle=Math.PI*.48;orbit3d.update();
+  scene3d.add(new THREE.HemisphereLight(0xb9d8ff,0x15101d,2.1));
+  const keyLight=new THREE.DirectionalLight(0xffdfaa,3.2);keyLight.position.set(-5,12,7);keyLight.castShadow=true;keyLight.shadow.mapSize.set(2048,2048);keyLight.shadow.camera.left=-9;keyLight.shadow.camera.right=9;keyLight.shadow.camera.top=9;keyLight.shadow.camera.bottom=-9;scene3d.add(keyLight);
+  const rim=new THREE.PointLight(0x36cfff,95,24);rim.position.set(6,5,-5);scene3d.add(rim);
+  const red=new THREE.PointLight(0xff315c,75,20);red.position.set(-7,4,4);scene3d.add(red);
+  const floor=new THREE.Mesh(new THREE.CircleGeometry(17,80),new THREE.MeshStandardMaterial({color:0x090e18,metalness:.65,roughness:.4}));floor.rotation.x=-Math.PI/2;floor.position.y=-.72;floor.receiveShadow=true;scene3d.add(floor);
+  const plinth=new THREE.Mesh(new THREE.BoxGeometry(8.65,.55,8.65),new THREE.MeshStandardMaterial({color:0x182338,metalness:.82,roughness:.24}));plinth.position.y=-.34;plinth.receiveShadow=true;plinth.castShadow=true;scene3d.add(plinth);
+  const edge=new THREE.Mesh(new THREE.BoxGeometry(8.8,.12,8.8),new THREE.MeshStandardMaterial({color:0xd6a75b,metalness:.8,roughness:.22,emissive:0x4a2708,emissiveIntensity:.3}));edge.position.y=-.04;scene3d.add(edge);
+  const mats=[new THREE.MeshStandardMaterial({color:0xe7d7b6,roughness:.34,metalness:.18}),new THREE.MeshStandardMaterial({color:0x293d54,roughness:.28,metalness:.48})];
+  for(let rank=0;rank<8;rank++)for(let file=0;file<8;file++){const sqmesh=new THREE.Mesh(new THREE.BoxGeometry(.99,.16,.99),mats[(file+rank)%2]);sqmesh.position.set(file-3.5,-.01,rank-3.5);sqmesh.receiveShadow=true;sqmesh.userData.square='abcdefgh'[file]+(rank+1);scene3d.add(sqmesh);boardMeshes.push(sqmesh)}
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(5.8,.025,8,120),new THREE.MeshBasicMaterial({color:0x3ccfff,transparent:true,opacity:.32}));ring.rotation.x=Math.PI/2;ring.position.y=-.65;scene3d.add(ring);
+  ray3d=new THREE.Raycaster();canvas3d.addEventListener('pointerdown',on3dPointer);
+  const resize=()=>{const w=view3d.clientWidth,h=view3d.clientHeight;if(!w||!h)return;renderer3d.setSize(w,h,false);camera3d.aspect=w/h;camera3d.updateProjectionMatrix()};new ResizeObserver(resize).observe(view3d);resize();
+  $('board').parentElement.classList.add('three-ready');sync3d();
+  const animate=()=>{requestAnimationFrame(animate);orbit3d.update();for(const fx of fxMeshes){fx.rotation.y+=.018;fx.material.opacity*=.965}fxMeshes=fxMeshes.filter(x=>{if(x.material.opacity<.025){scene3d.remove(x);x.geometry.dispose();x.material.dispose();return false}return true});renderer3d.render(scene3d,camera3d)};animate();
+ }catch(err){console.warn('3D mode unavailable; classic board remains active.',err)}
+}
+function on3dPointer(ev){if(!ray3d||!camera3d)return;const rect=canvas3d.getBoundingClientRect();const pt=new THREE.Vector2((ev.clientX-rect.left)/rect.width*2-1,-((ev.clientY-rect.top)/rect.height)*2+1);ray3d.setFromCamera(pt,camera3d);const hits=ray3d.intersectObjects(boardMeshes,false);if(hits.length)clickSquare(hits[0].object.userData.square)}
+function lathePiece(color,type){
+ const white=color==='w',metal=white?0xded7c5:0x26364d,accent=white?0xffe6b1:0x75cfff;
+ const mat=new THREE.MeshStandardMaterial({color:metal,metalness:white?.58:.82,roughness:white?.24:.2});
+ const gold=new THREE.MeshStandardMaterial({color:accent,metalness:.8,roughness:.2,emissive:accent,emissiveIntensity:.12});
+ const g=new THREE.Group(),profile=[[.0,0],[.34,0],[.39,.07],[.36,.13],[.25,.18],[.2,.25],[.16,.43],[.22,.5],[.25,.56],[.19,.61],[.12,.66]];
+ const base=new THREE.Mesh(new THREE.LatheGeometry(profile.map(p=>new THREE.Vector2(p[0],p[1])),32),mat);base.castShadow=true;base.receiveShadow=true;g.add(base);
+ const band=new THREE.Mesh(new THREE.TorusGeometry(.3,.035,10,40),gold);band.rotation.x=Math.PI/2;band.position.y=.12;g.add(band);
+ const top=(geo,y,material=gold)=>{const m=new THREE.Mesh(geo,material);m.position.y=y;m.castShadow=true;g.add(m)};
+ if(type==='p'){top(new THREE.SphereGeometry(.145,24,16),.77,mat)}
+ if(type==='r'){top(new THREE.CylinderGeometry(.22,.19,.19,8),.75,mat);for(let i=0;i<8;i++){const a=i*Math.PI/4;const b=new THREE.Mesh(new THREE.BoxGeometry(.105,.13,.105),gold);b.position.set(Math.cos(a)*.17,.87,Math.sin(a)*.17);b.castShadow=true;g.add(b)}}
+ if(type==='n'){const neck=new THREE.Mesh(new THREE.ConeGeometry(.22,.52,5),mat);neck.position.set(0,.83,0);neck.rotation.z=-.22;neck.castShadow=true;g.add(neck);top(new THREE.SphereGeometry(.16,16,12),1.08,gold)}
+ if(type==='b'){top(new THREE.SphereGeometry(.19,24,16),.83,mat);top(new THREE.ConeGeometry(.07,.22,12),1.08,gold)}
+ if(type==='q'||type==='k'){top(new THREE.SphereGeometry(.16,24,16),.84,gold);for(let i=0;i<6;i++){const a=i*Math.PI/3;top(new THREE.SphereGeometry(.055,12,8),1.02,gold).position.x=Math.cos(a)*.2;g.children[g.children.length-1].position.z=Math.sin(a)*.2}if(type==='k'){const stem=new THREE.Mesh(new THREE.BoxGeometry(.07,.32,.07),gold);stem.position.y=1.22;g.add(stem);const cross=new THREE.Mesh(new THREE.BoxGeometry(.25,.07,.07),gold);cross.position.y=1.28;g.add(cross)}}
+ return g;
+}
+function sync3d(){
+ if(!scene3d)return;for(const m of pieceMeshes){scene3d.remove(m);m.traverse(o=>{if(o.geometry)o.geometry.dispose()})}pieceMeshes=[];
+ const state=chess.board();for(let r=0;r<8;r++)for(let f=0;f<8;f++){const p=state[r][f];if(!p)continue;const sq='abcdefgh'[f]+(8-r),mesh=lathePiece(p.color,p.type);mesh.position.set(f-3.5,.08,7-r-3.5);mesh.userData.square=sq;mesh.scale.setScalar(1.02);scene3d.add(mesh);pieceMeshes.push(mesh)}
+}
+function burstAt(square,color){
+ if(!scene3d)return;const f=square.charCodeAt(0)-97,r=+square[1]-1;const geo=new THREE.BufferGeometry(),pts=[];for(let i=0;i<90;i++)pts.push(f-3.5+(Math.random()-.5)*1.8,.2+Math.random()*1.8,r-3.5+(Math.random()-.5)*1.8);geo.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));const mat=new THREE.PointsMaterial({color:color==='w'?0xffd36b:0x54dfff,size:.075,transparent:true,opacity:1});const cloud=new THREE.Points(geo,mat);scene3d.add(cloud);fxMeshes.push(cloud);
+ const shock=new THREE.Mesh(new THREE.TorusGeometry(.2,.055,8,48),new THREE.MeshBasicMaterial({color:0xffa64d,transparent:true,opacity:.9}));shock.rotation.x=Math.PI/2;shock.position.set(f-3.5,.3,r-3.5);scene3d.add(shock);fxMeshes.push(shock);
+}
+function sound(kind='move'){
+ try{const ctx=new (window.AudioContext||window.webkitAudioContext)(),o=ctx.createOscillator(),gain=ctx.createGain();o.connect(gain);gain.connect(ctx.destination);o.type=kind==='boom'?'sawtooth':'triangle';o.frequency.setValueAtTime(kind==='boom'?95:kind==='check'?620:280,ctx.currentTime);o.frequency.exponentialRampToValueAtTime(kind==='boom'?38:kind==='check'?260:180,ctx.currentTime+.18);gain.gain.setValueAtTime(.0001,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(kind==='boom'?.18:.055,ctx.currentTime+.012);gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+.22);o.start();o.stop(ctx.currentTime+.23);o.onended=()=>ctx.close()}catch(e){}
+}
+let selected=null,legal=[],flipped=false,bombCharges=1,rookCharged=false,bombArmed=false,ai=false,history=[],gameOver=false;
 const $=id=>document.getElementById(id),boardEl=$('board');
 const symbols={wk:'♔',wq:'♕',wr:'♖',wb:'♗',wn:'♘',wp:'♙',bk:'♚',bq:'♛',br:'♜',bb:'♝',bn:'♞',bp:'♟'};
 function log(s){const d=document.createElement('div');d.textContent='› '+s;$('log').prepend(d)}
 function sqOrder(){const f='abcdefgh'.split(''),r='12345678'.split('');return flipped?[...r].map(y=>[...f].reverse().map(x=>x+y)).flat():[...r].reverse().map(y=>f.map(x=>x+y)).flat()}
 function render(){boardEl.innerHTML='';const b=chess.board(),order=sqOrder();for(const name of order){const file=name.charCodeAt(0)-97,rank=+name[1]-1,p=b[7-rank][file],btn=document.createElement('button');btn.className='sq '+((file+rank)%2?'dark':'light');btn.setAttribute('role','gridcell');btn.setAttribute('aria-label',name+(p?' '+p.color+' '+p.type:' empty'));if(selected===name)btn.classList.add('selected');if(legal.some(m=>m.to===name))btn.classList.add(p?'capture':'target');if(p){const span=document.createElement('span');span.className='piece '+(p.color==='w'?'whitepiece':'blackpiece');span.textContent=symbols[p.color+p.type];btn.append(span)}if(file===0){const c=document.createElement('span');c.className='coord rank';c.textContent=name[1];btn.append(c)}if(rank===0){const c=document.createElement('span');c.className='coord file';c.textContent=name[0];btn.append(c)}btn.addEventListener('click',()=>clickSquare(name));boardEl.append(btn)}
-const turn=chess.turn()==='w'?'White':'Mittens';$('status').textContent=gameOver?'Match finished. Restart to play again.':chess.isCheck()?turn+' is in CHECK!':turn+' to move.';$('bomb').disabled=bombCharges<=0;$('bomb').textContent=bombArmed?'BOMB ARMED · SELECT MOVE':'ARM BOMB · '+bombCharges+' LEFT';$('rook').textContent=rookCharged?'ROOK CHARGED ✓':'CHARGE ROOK · READY';$('energyText').textContent=(bombCharges?'Bomb charge available. ':'No bombs left. ')+(rookCharged?'Rook shockwave armed.':'Rook rampage ready.');$('energy').style.width=(bombCharges*50+(rookCharged?50:0))+'%';$('undo').disabled=history.length===0}
+const turn=chess.turn()==='w'?'White':'Mittens';$('status').textContent=gameOver?'Match finished. Restart to play again.':chess.isCheck()?turn+' is in CHECK!':turn+' to move.';$('bomb').disabled=bombCharges<=0;$('bomb').textContent=bombArmed?'BOMB ARMED · SELECT MOVE':'ARM BOMB · '+bombCharges+' LEFT';$('rook').textContent=rookCharged?'ROOK CHARGED ✓':'CHARGE ROOK · READY';$('energyText').textContent=(bombCharges?'Bomb charge available. ':'No bombs left. ')+(rookCharged?'Rook shockwave armed.':'Rook rampage ready.');$('energy').style.width=(bombCharges*50+(rookCharged?50:0))+'%';$('undo').disabled=history.length===0;sync3d()}
 function clickSquare(s){if(gameOver||(ai&&chess.turn()==='b'))return;const piece=chess.get(s);if(selected&&legal.some(m=>m.to===s)){playMove(selected,s);return}if(piece&&piece.color===chess.turn()){selected=s;legal=chess.moves({square:s,verbose:true});render()}else{selected=null;legal=[];render()}}
-function boom(square,attacker){const f=square.charCodeAt(0)-97,r=+square[1]-1;let hits=0;for(let df=-1;df<=1;df++)for(let dr=-1;dr<=1;dr++){if(!df&&!dr)continue;const x=f+df,y=r+dr;if(x<0||x>7||y<0||y>7)continue;const s='abcdefgh'[x]+(y+1),p=chess.get(s);if(p&&p.type!=='k'&&p.color!==attacker){chess.remove(s);hits++}}$('arena').classList.remove('shake');void $('arena').offsetWidth;$('arena').classList.add('shake','flash');log('💥 BOOM at '+square+' — '+hits+' piece(s) vaporized!');return hits}
-function playMove(from,to){const moving=chess.get(from);history.push({fen:chess.fen(),bombCharges,rookCharged});let move;try{move=chess.move({from,to,promotion:'q'})}catch(e){history.pop();return}if(!move){history.pop();return}let exploded=false;if(bombArmed){boom(to,moving.color);bombCharges--;bombArmed=false;exploded=true}if(rookCharged&&moving.type==='r'){boom(to,moving.color);rookCharged=false;exploded=true}if(!exploded)log((moving.color==='w'?'Gotham':'Mittens')+' played '+move.san);else log('Chaos altered the position after '+move.san);selected=null;legal=[];finishCheck();render();if(ai&&chess.turn()==='b'&&!gameOver)setTimeout(aiMove,550)}
+function boom(square,attacker){burstAt(square,attacker);sound('boom');const f=square.charCodeAt(0)-97,r=+square[1]-1;let hits=0;for(let df=-1;df<=1;df++)for(let dr=-1;dr<=1;dr++){if(!df&&!dr)continue;const x=f+df,y=r+dr;if(x<0||x>7||y<0||y>7)continue;const s='abcdefgh'[x]+(y+1),p=chess.get(s);if(p&&p.type!=='k'&&p.color!==attacker){chess.remove(s);hits++}}$('arena').classList.remove('shake');void $('arena').offsetWidth;$('arena').classList.add('shake','flash');log('💥 BOOM at '+square+' — '+hits+' piece(s) vaporized!');return hits}
+function playMove(from,to){const moving=chess.get(from);history.push({fen:chess.fen(),bombCharges,rookCharged});let move;try{move=chess.move({from,to,promotion:'q'})}catch(e){history.pop();return}if(!move){history.pop();return}let exploded=false;if(bombArmed){boom(to,moving.color);bombCharges--;bombArmed=false;exploded=true}if(rookCharged&&moving.type==='r'){boom(to,moving.color);rookCharged=false;exploded=true}sound(chess.isCheck()?'check':'move');if(!exploded)log((moving.color==='w'?'Gotham':'Mittens')+' played '+move.san);else log('Chaos altered the position after '+move.san);selected=null;legal=[];finishCheck();render();if(ai&&chess.turn()==='b'&&!gameOver)setTimeout(aiMove,550)}
 function finishCheck(){if(chess.isCheckmate()){gameOver=true;const winner=chess.turn()==='w'?'MITTENS WINS':'EVIL GOTHAM WINS';$('winner').innerHTML=winner+'<small id="winnerSub">CHECKMATE. ABSOLUTE CINEMA.</small>';$('overlay').classList.add('show');log('🏆 '+winner+' — CHECKMATE!')}else if(chess.isDraw()||chess.isStalemate()){gameOver=true;$('winner').innerHTML='DRAW!<small>Neither side could finish the job.</small>';$('overlay').classList.add('show');log('Game drawn.')}else if(chess.isCheck())log('⚠ CHECK!')}
-function aiMove(){if(gameOver||chess.turn()!=='b')return;const moves=chess.moves({verbose:true});if(!moves.length)return;const vals={p:10,n:31,b:33,r:50,q:90,k:900};let scored=moves.map(m=>{let score=(m.captured?vals[m.captured]*1.2:0)+(m.promotion?80:0)+Math.random()*8;return{m,score}}).sort((a,b)=>b.score-a.score);const chosen=scored[0].m;history.push({fen:chess.fen(),bombCharges,rookCharged});chess.move({from:chosen.from,to:chosen.to,promotion:'q'});log('🐱 Mittens plays '+chosen.san+' (AI)');finishCheck();render()}
+function aiMove(){if(gameOver||chess.turn()!=='b')return;const moves=chess.moves({verbose:true});if(!moves.length)return;const vals={p:100,n:320,b:335,r:500,q:900,k:20000};const evaluate=()=>{let score=0;for(let r=0;r<8;r++)for(let f=0;f<8;f++){const p=chess.board()[r][f];if(!p)continue;const sign=p.color==='b'?1:-1;const center=3.5-(Math.abs(3.5-f)+Math.abs(3.5-r))*.07;score+=sign*(vals[p.type]+center*(p.type==='n'||p.type==='b'?18:5))}if(chess.isCheckmate())score+=chess.turn()==='w'?25000:-25000;else if(chess.isCheck())score+=chess.turn()==='w'?35:-35;return score};let best=-Infinity,chosen=moves[0];for(const m of moves){chess.move({from:m.from,to:m.to,promotion:'q'});let score=evaluate();if(!chess.isGameOver()){let replyBest=-Infinity;for(const reply of chess.moves({verbose:true})){chess.move({from:reply.from,to:reply.to,promotion:'q'});replyBest=Math.max(replyBest,evaluate());chess.undo()}score-=replyBest*.72}chess.undo();score+=Math.random()*2;if(score>best){best=score;chosen=m}}history.push({fen:chess.fen(),bombCharges,rookCharged});chess.move({from:chosen.from,to:chosen.to,promotion:'q'});log('🐱 Mittens plays '+chosen.san+' (AI)');sound(chess.isCheck()?'check':'move');finishCheck();render()}
 $('restart').onclick=()=>{chess.reset();selected=null;legal=[];bombCharges=1;rookCharged=false;bombArmed=false;history=[];gameOver=false;$('overlay').classList.remove('show');$('log').innerHTML='';log('New match. The menace awakens.');render()};
 $('undo').onclick=()=>{const h=history.pop();if(!h)return;chess.load(h.fen);bombCharges=h.bombCharges;rookCharged=h.rookCharged;bombArmed=false;selected=null;legal=[];gameOver=false;$('overlay').classList.remove('show');log('Last move undone.');render()};
 $('flip').onclick=()=>{flipped=!flipped;render()};
 $('mode').onclick=()=>{ai=!ai;$('mode').textContent='Mittens AI: '+(ai?'ON':'OFF');log(ai?'Mittens AI activated.':'Local 2-player mode.');render()};
 $('bomb').onclick=()=>{if(bombCharges>0){bombArmed=!bombArmed;rookCharged=false;log(bombArmed?'💣 Bomb armed. Make your move.':'Bomb disarmed.');render()}};
 $('rook').onclick=()=>{rookCharged=!rookCharged;bombArmed=false;log(rookCharged?'♜ Rook rampage charged.':'Rook charge cancelled.');render()};
-$('sacrifice').onclick=()=>{if(gameOver)return;const color=chess.turn(),rooks=[];for(let f of 'abcdefgh')for(let r of '12345678'){const s=f+r,p=chess.get(s);if(p&&p.color===color&&p.type==='r')rooks.push(s)}if(!rooks.length){log('No friendly rook left to sacrifice.');return}history.push({fen:chess.fen(),bombCharges,rookCharged});const s=rooks[0];chess.remove(s);bombCharges=Math.min(2,bombCharges+1);chess.load(chess.fen().replace(/ [wb] /,color==='w'?' b ':' w '));log('🩸 '+(color==='w'?'Gotham':'Mittens')+' sacrificed the rook at '+s+' for a bomb charge!');finishCheck();render();if(ai&&chess.turn()==='b')setTimeout(aiMove,550)};
-log('Welcome to the chaos arena.');render();
+$('sacrifice').onclick=()=>{if(gameOver)return;const color=chess.turn(),rooks=[];for(let f of 'abcdefgh')for(let r of '12345678'){const s=f+r,p=chess.get(s);if(p&&p.color===color&&p.type==='r')rooks.push(s)}if(!rooks.length){log('No friendly rook left to sacrifice.');return}history.push({fen:chess.fen(),bombCharges,rookCharged});const s=rooks[0],test=new Chess(chess.fen());test.remove(s);const safeFen=test.fen().replace(/ [wb] /,color==='w'?' w ':' b ');const safety=new Chess(safeFen);if(safety.isCheck()){log('That sacrifice exposes your king. Illegal sacrifice cancelled.');return}chess.load(test.fen().replace(/ [wb] /,color==='w'?' b ':' w '));bombCharges=Math.min(2,bombCharges+1);log('🩸 '+(color==='w'?'Gotham':'Mittens')+' sacrificed the rook at '+s+' for a bomb charge!');finishCheck();render();if(ai&&chess.turn()==='b')setTimeout(aiMove,550)};
+log('Welcome to the chaos arena.');render();init3d();
 </script></body></html>
