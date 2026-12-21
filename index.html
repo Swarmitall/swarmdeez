@@ -85,9 +85,10 @@ import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.187.0/exampl
 const chess=new Chess();
 /* Procedural 3D board and sculpted chessmen. chess.js remains the rules authority. */
 let scene3d=null,camera3d=null,renderer3d=null,orbit3d=null,ray3d=null,boardMeshes=[],pieceMeshes=[],fxMeshes=[];
-const view3d=$('threeView'),canvas3d=$('threeCanvas');
+let view3d,canvas3d;
 function init3d(){
  try{
+  view3d=$('threeView');canvas3d=$('threeCanvas');
   scene3d=new THREE.Scene();scene3d.background=new THREE.Color(0x080d18);scene3d.fog=new THREE.FogExp2(0x080d18,.035);
   camera3d=new THREE.PerspectiveCamera(36,1,.1,100);camera3d.position.set(10,12,14);
   renderer3d=new THREE.WebGLRenderer({canvas:canvas3d,antialias:true,alpha:false,powerPreference:'high-performance'});
