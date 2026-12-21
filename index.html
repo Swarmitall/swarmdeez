@@ -109,7 +109,7 @@ function init3d(){
   const resize=()=>{const w=view3d.clientWidth,h=view3d.clientHeight;if(!w||!h)return;renderer3d.setSize(w,h,false);camera3d.aspect=w/h;camera3d.updateProjectionMatrix()};new ResizeObserver(resize).observe(view3d);resize();
   $('board').parentElement.classList.add('three-ready');sync3d();
   const animate=()=>{requestAnimationFrame(animate);orbit3d.update();for(const fx of fxMeshes){fx.rotation.y+=.018;fx.material.opacity*=.965}fxMeshes=fxMeshes.filter(x=>{if(x.material.opacity<.025){scene3d.remove(x);x.geometry.dispose();x.material.dispose();return false}return true});renderer3d.render(scene3d,camera3d)};animate();
- }catch(err){console.warn('3D mode unavailable; classic board remains active.',err)}
+ }catch(err){$('board').parentElement.classList.remove('three-ready');if(renderer3d){renderer3d.dispose();renderer3d=null}console.error('3D mode unavailable; falling back to classic board.',err)}
 }
 function on3dPointer(ev){if(!ray3d||!camera3d)return;const rect=canvas3d.getBoundingClientRect();const pt=new THREE.Vector2((ev.clientX-rect.left)/rect.width*2-1,-((ev.clientY-rect.top)/rect.height)*2+1);ray3d.setFromCamera(pt,camera3d);const hits=ray3d.intersectObjects(boardMeshes,false);if(hits.length)clickSquare(hits[0].object.userData.square)}
 function lathePiece(color,type){
